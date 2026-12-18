@@ -1,0 +1,32 @@
+name: 修呗新问题固定回执
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: xiubei-ack-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  acknowledge:
+    if: github.repository == 'linx891/xiubei-demo' && github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: 给新 Issue 留一次固定回执
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments"
+          prior=$(gh api --paginate "$endpoint" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- xiubei-fixed-ack-v1 -->"))) | .id')
+          if [[ -n "$prior" ]]; then
+            exit 0
+          fi
+          gh api --method POST "$endpoint" -f body=$'收到，谢谢你试用修呗。请告诉我你卡在哪一步，不要贴订单、电话或地址。\n\n<!-- xiubei-fixed-ack-v1 -->' --silent
